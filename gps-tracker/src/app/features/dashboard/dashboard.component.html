@@ -1,0 +1,311 @@
+<p-toast></p-toast>
+<!-- Top Navigation Bar -->
+<nav class="dashboard-nav">
+  <div class="nav-left">
+    <div class="nav-brand" routerLink="/">
+      <i class="pi pi-map-marker"></i>
+      <span>LocateMe</span>
+    </div>
+  </div>
+  <div class="nav-center">
+    <a routerLink="/dashboard" class="nav-link active">
+      <i class="pi pi-th-large"></i> Dashboard
+    </a>
+    <a routerLink="/links" class="nav-link">
+      <i class="pi pi-link"></i> Links
+    </a>
+    <a routerLink="/history" class="nav-link">
+      <i class="pi pi-clock"></i> History
+    </a>
+  </div>
+  <div class="nav-right">
+    <button pButton pRipple icon="pi pi-bell" class="p-button-text p-button-rounded nav-icon-btn"
+            pBadge value="2" severity="danger">
+    </button>
+    <div class="nav-user">
+      <p-avatar icon="pi pi-user" shape="circle" styleClass="nav-avatar"></p-avatar>
+      <div class="user-info-box">
+        <span class="nav-username">{{ authService.currentUser?.username || 'User' }}</span>
+        <button pButton pRipple icon="pi pi-power-off" 
+                class="p-button-rounded p-button-text p-button-danger logout-btn-inline"
+                (click)="logout()" pTooltip="Logout"></button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- Dashboard Content -->
+<div class="dashboard-layout">
+  <!-- Left Sidebar: Links & Analytics -->
+  <aside class="dashboard-sidebar" [class.collapsed]="!showSidebar">
+    <div class="sidebar-section">
+      <div class="section-header">
+        <h3>Active Links</h3>
+        <button pButton pRipple icon="pi pi-plus" class="p-button-rounded p-button-sm p-button-text"
+                (click)="showNewLinkDialog = true" pTooltip="New Link">
+        </button>
+      </div>
+
+      <div class="sidebar-links">
+        <div *ngIf="links.length === 0" class="empty-links-state">
+          <i class="pi pi-link"></i>
+          <p>No active links yet</p>
+          <span>Share a link to start tracking</span>
+        </div>
+        <div *ngFor="let link of links" class="link-card" [class.active]="getLinkStatus(link) === 'live'">
+          <div class="link-header">
+            <span class="link-label">{{ link.label }}</span>
+            <p-tag [value]="getLinkStatus(link)" [severity]="getStatusSeverity(getLinkStatus(link))"></p-tag>
+          </div>
+          <div class="link-meta">
+            <span class="font-mono link-token">{{ link.token | slice:0:8 }}...</span>
+            <span class="link-recipients">
+              <i class="pi pi-users"></i> {{ link.recipientCount }}
+            </span>
+          </div>
+          <div class="link-actions">
+            <button pButton pRipple icon="pi pi-copy" class="p-button-text p-button-sm"
+                    (click)="copyLink(link.token)" pTooltip="Copy Link"></button>
+            <button pButton pRipple icon="pi pi-times" class="p-button-text p-button-sm p-button-danger"
+                    *ngIf="getLinkStatus(link) === 'live'"
+                    (click)="revokeLink(link.token)" pTooltip="Revoke"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Real-time Analytics Section -->
+    <div class="sidebar-section analytics-section">
+      <div class="section-header">
+        <h3>Live Activity</h3>
+        <p-tag value="Live" severity="success"></p-tag>
+      </div>
+      <div class="chart-container">
+        <p-chart type="line" [data]="chartData" [options]="chartOptions"></p-chart>
+      </div>
+      <div class="activity-summary">
+        <div class="summary-item">
+          <span class="label">Total Pings</span>
+          <span class="value">{{ recipients.length * 12 }}</span>
+        </div>
+        <div class="summary-item">
+          <span class="label">Avg Accuracy</span>
+          <span class="value">14m</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Center: Map Area -->
+  <main class="dashboard-main">
+    <!-- Stats Banner -->
+    <div class="stats-banner">
+      <div class="stat-card">
+        <div class="stat-icon link-icon"><i class="pi pi-link"></i></div>
+        <div class="stat-data">
+          <span class="stat-value">{{ links.length }}</span>
+          <span class="stat-label">Total Links</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon session-icon"><i class="pi pi-users"></i></div>
+        <div class="stat-data">
+          <span class="stat-value">{{ recipients.length }}</span>
+          <span class="stat-label">Active Users</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon ping-icon"><i class="pi pi-bolt"></i></div>
+        <div class="stat-data">
+          <span class="stat-value">Real-time</span>
+          <span class="stat-label">Tracking Mode</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon accuracy-icon"><i class="pi pi-compass"></i></div>
+        <div class="stat-data">
+          <span class="stat-value">High</span>
+          <span class="stat-label">GPS Precision</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="dashboard-map">
+      <div class="map-container">
+        <div id="osm-map" style="width: 100%; height: 100%;"></div>
+
+        <!-- Map overlay info -->
+        <div class="map-overlay-info">
+          <div class="map-stat">
+            <i class="pi pi-users"></i>
+            <span>{{ recipients.length }} Recipients</span>
+          </div>
+          <div class="map-stat">
+            <span class="live-dot"></span>
+            <span>{{ recipients.length }} Live</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floating Action Button -->
+      <button pButton pRipple icon="pi pi-plus" class="fab-button"
+              (click)="showNewLinkDialog = true" pTooltip="Generate New Link">
+      </button>
+    </div>
+  </main>
+
+  <!-- Right Panel: Recipient Detail -->
+  <aside class="dashboard-detail" *ngIf="selectedRecipient">
+    <div class="detail-header">
+      <h3>Recipient Detail</h3>
+      <button pButton pRipple icon="pi pi-times" class="p-button-text p-button-rounded p-button-sm"
+              (click)="selectedRecipient = null"></button>
+    </div>
+
+    <div class="detail-card">
+      <div class="detail-avatar">
+        <p-avatar icon="pi pi-user" size="xlarge" shape="circle" styleClass="recipient-avatar"></p-avatar>
+        <span class="recipient-status" [class.live]="selectedRecipient.isActive">
+          {{ selectedRecipient.isActive ? 'Live' : 'Offline' }}
+        </span>
+      </div>
+
+      <h4 class="recipient-name">{{ selectedRecipient.name }}</h4>
+
+      <div class="detail-info">
+        <div class="info-row">
+          <span class="info-label">Latitude</span>
+          <span class="info-value font-mono">{{ formatCoord(selectedRecipient.lat) }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Longitude</span>
+          <span class="info-value font-mono">{{ formatCoord(selectedRecipient.lng) }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Accuracy</span>
+          <span class="info-value">
+            {{ selectedRecipient.accuracy }}m
+            <div class="accuracy-bar">
+              <div class="accuracy-fill" [style.width.%]="Math.min(100, (100 - selectedRecipient.accuracy * 2))"></div>
+            </div>
+          </span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Last Update</span>
+          <span class="info-value">{{ getTimeSince(selectedRecipient.lastUpdate) }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Session Start</span>
+          <span class="info-value">{{ getTimeSince(selectedRecipient.sessionStart) }}</span>
+        </div>
+      </div>
+
+      <div class="detail-actions">
+        <button pButton pRipple label="Copy Coordinates" icon="pi pi-copy"
+                class="p-button-outlined p-button-sm w-full"></button>
+        <button pButton pRipple label="Stop Session" icon="pi pi-power-off"
+                class="p-button-danger p-button-sm w-full" *ngIf="selectedRecipient.isActive"></button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- New Link Dialog -->
+<p-dialog [(visible)]="showNewLinkDialog" [modal]="true" [style]="{width: '520px'}" 
+          [draggable]="false" [resizable]="false" 
+          [styleClass]="showSuccess ? 'premium-dialog is-success' : 'premium-dialog'" 
+          [contentStyle]="{'max-height': '70vh', 'overflow': 'auto'}">
+  <ng-template pTemplate="header">
+    <div class="dialog-header-custom">
+      <i class="pi pi-link" [class.pi-spin]="isGenerating"></i>
+      <div>
+        <h2>Generate Tracking Link</h2>
+        <span>Configure your instant tracking session</span>
+      </div>
+    </div>
+  </ng-template>
+
+  <div *ngIf="showSuccess" class="success-celebration animate-fade-in">
+    <div class="success-icon-wrapper">
+      <i class="pi pi-check-circle success-icon-main"></i>
+    </div>
+    <h3>Link Generated!</h3>
+    <p>Your tracking link is ready to share.</p>
+    
+    <div class="generated-link-box animate-fade-in-up">
+      <div class="link-url-display">{{ generatedLink }}</div>
+      <button pButton pRipple icon="pi pi-copy" 
+              class="p-button-rounded p-button-text p-button-success"
+              (click)="copyLinkFromToken()" pTooltip="Copy Link"></button>
+    </div>
+
+    <button pButton label="Done" (click)="closeDialog()" 
+            class="p-button-outlined p-button-secondary mt-4"></button>
+  </div>
+
+  <div class="dialog-content-wrapper" [class.fade-out]="showSuccess">
+    <!-- Live Preview -->
+    <div class="link-preview-section">
+      <label class="section-label">Live Preview</label>
+      <div class="preview-card" [class.security-theme]="newLinkOneTime">
+        <div class="preview-header">
+          <span class="preview-label">{{ newLinkLabel || 'Untitled Link' }}</span>
+          <p-tag [value]="newLinkOneTime ? 'Secure' : 'Preview'" 
+                 [severity]="newLinkOneTime ? 'warning' : 'info'"></p-tag>
+        </div>
+        <div class="preview-meta">
+          <div class="meta-item"><i class="pi pi-clock"></i> <span>Expires in {{ newLinkExpiry.label }}</span></div>
+          <div class="meta-item"><i class="pi pi-users"></i> <span>Max recipients: {{ newLinkMaxUses || 'Unlimited' }}</span></div>
+        </div>
+        <div class="preview-token">
+          <i class="pi pi-shield security-shield" *ngIf="newLinkOneTime"></i>
+          <span>{{ windowOrigin }}/track/••••••••</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Form -->
+    <div class="dialog-form-enhanced">
+      <div class="field">
+        <label>Friendly Name</label>
+        <div class="p-input-icon-left w-full">
+          <i class="pi pi-tag"></i>
+          <input type="text" pInputText [(ngModel)]="newLinkLabel" 
+                 placeholder="e.g. Weekend Trip" class="w-full" />
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label>Availability</label>
+          <p-dropdown [options]="expiryOptions" [(ngModel)]="newLinkExpiry" 
+                      optionLabel="label" styleClass="w-full premium-dropdown"></p-dropdown>
+        </div>
+        <div class="field">
+          <label>Recipient Limit</label>
+          <p-inputNumber [(ngModel)]="newLinkMaxUses" [min]="1" [max]="100" 
+                        placeholder="Unlimited" styleClass="w-full"></p-inputNumber>
+        </div>
+      </div>
+
+      <div class="field-switch-box">
+        <div class="switch-info">
+          <label>One-Time Access</label>
+          <span>Link expires immediately after use</span>
+        </div>
+        <p-inputSwitch [(ngModel)]="newLinkOneTime"></p-inputSwitch>
+      </div>
+    </div>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <div class="dialog-footer-enhanced" [class.fade-out]="showSuccess">
+      <button pButton pRipple label="Cancel" class="p-button-text p-button-secondary"
+              (click)="showNewLinkDialog = false" [disabled]="isGenerating"></button>
+      <button pButton pRipple [label]="isGenerating ? 'Generating...' : 'Create Link'" 
+              [icon]="isGenerating ? 'pi pi-spin pi-spinner' : 'pi pi-check'" 
+              class="cta-primary premium-confirm" (click)="generateLink()"
+              [loading]="isGenerating"></button>
+    </div>
+  </ng-template>
+</p-dialog>

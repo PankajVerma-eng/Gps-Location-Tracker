@@ -1,0 +1,208 @@
+<p-toast></p-toast>
+
+<!-- Navigation (same as dashboard) -->
+<nav class="dashboard-nav">
+  <div class="nav-left">
+    <div class="nav-brand" routerLink="/">
+      <i class="pi pi-map-marker"></i>
+      <span>LocateMe</span>
+    </div>
+  </div>
+  <div class="nav-center">
+    <a routerLink="/dashboard" class="nav-link">
+      <i class="pi pi-th-large"></i> Dashboard
+    </a>
+    <a routerLink="/links" class="nav-link active">
+      <i class="pi pi-link"></i> Links
+    </a>
+    <a routerLink="/history" class="nav-link">
+      <i class="pi pi-clock"></i> History
+    </a>
+  </div>
+  <div class="nav-right">
+    <div class="nav-user">
+      <p-avatar icon="pi pi-user" shape="circle" styleClass="nav-avatar"></p-avatar>
+      <div class="user-info-box">
+        <span class="nav-username">{{ authService.currentUser?.username || 'User' }}</span>
+        <button pButton pRipple icon="pi pi-power-off" 
+                class="p-button-rounded p-button-text p-button-danger logout-btn-inline"
+                (click)="logout()" pTooltip="Logout"></button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<div class="page-content">
+  <!-- Header -->
+  <div class="page-header">
+    <div>
+      <h1>Link Manager</h1>
+      <p>Create, manage, and monitor your tracking links</p>
+    </div>
+    <button pButton pRipple label="Generate New Link" icon="pi pi-plus"
+            class="cta-primary" (click)="showNewLinkDialog = true">
+    </button>
+  </div>
+
+  <!-- Filters -->
+  <div class="filter-bar">
+    <p-selectButton [options]="filterOptions" [(ngModel)]="filter" optionLabel="label"
+                    optionValue="value" (onChange)="onFilterChange()">
+    </p-selectButton>
+    <span class="link-count">{{ filteredLinks.length }} links</span>
+  </div>
+
+  <!-- Links Grid -->
+  <div class="links-grid">
+    <div *ngFor="let link of filteredLinks" class="link-card-lg">
+      <div class="link-card-header">
+        <div class="link-info">
+          <h3>{{ link.label }}</h3>
+          <span class="font-mono link-token-display">{{ link.token | slice:0:12 }}...</span>
+        </div>
+        <p-tag [value]="getLinkStatus(link)" [severity]="getStatusSeverity(getLinkStatus(link))"></p-tag>
+      </div>
+
+      <div class="link-card-meta">
+        <div class="meta-item">
+          <i class="pi pi-calendar"></i>
+          <span>Created: {{ formatDate(link.createdAt) }}</span>
+        </div>
+        <div class="meta-item">
+          <i class="pi pi-clock"></i>
+          <span>Expires: {{ formatDate(link.expiresAt) }}</span>
+        </div>
+        <div class="meta-item">
+          <i class="pi pi-users"></i>
+          <span>Uses: {{ link.useCount }}{{ link.maxUses ? ' / ' + link.maxUses : '' }}</span>
+        </div>
+        <div class="meta-item" *ngIf="link.oneTimeUse">
+          <i class="pi pi-exclamation-circle"></i>
+          <span>One-Time Use</span>
+        </div>
+      </div>
+
+      <div class="link-card-actions">
+        <button pButton pRipple icon="pi pi-copy" label="Copy URL" class="p-button-sm p-button-outlined"
+                (click)="copyLink(link.token)"></button>
+        <button pButton pRipple icon="pi pi-eye" label="Sessions" class="p-button-sm p-button-text"
+                routerLink="/dashboard"></button>
+        <button pButton pRipple icon="pi pi-times" label="Revoke" class="p-button-sm p-button-danger p-button-text"
+                *ngIf="getLinkStatus(link) === 'live'" (click)="revokeLink(link.token)"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Empty state -->
+  <div *ngIf="filteredLinks.length === 0" class="empty-state">
+    <i class="pi pi-link"></i>
+    <h3>No links found</h3>
+    <p>Generate your first tracking link to get started</p>
+    <button pButton pRipple label="Generate Link" icon="pi pi-plus"
+            class="cta-primary" (click)="showNewLinkDialog = true"></button>
+  </div>
+</div>
+
+<!-- Generate Dialog -->
+<p-dialog [(visible)]="showNewLinkDialog" [modal]="true" [style]="{width: '520px'}" 
+          [draggable]="false" [resizable]="false" 
+          [styleClass]="showSuccess ? 'premium-dialog is-success' : 'premium-dialog'" 
+          [contentStyle]="{'max-height': '70vh', 'overflow': 'auto'}">
+  <ng-template pTemplate="header">
+    <div class="dialog-header-custom">
+      <i class="pi pi-link" [class.pi-spin]="isGenerating"></i>
+      <div>
+        <h2>Generate Tracking Link</h2>
+        <span>Configure your instant tracking session</span>
+      </div>
+    </div>
+  </ng-template>
+
+  <div *ngIf="showSuccess" class="success-celebration animate-fade-in">
+    <div class="success-icon-wrapper">
+      <i class="pi pi-check-circle success-icon-main"></i>
+    </div>
+    <h3>Link Generated!</h3>
+    <p>Your tracking link is ready to share.</p>
+    
+    <div class="generated-link-box animate-fade-in-up">
+      <div class="link-url-display">{{ generatedLink }}</div>
+      <button pButton pRipple icon="pi pi-copy" 
+              class="p-button-rounded p-button-text p-button-success"
+              (click)="copyLinkFromToken()" pTooltip="Copy Link"></button>
+    </div>
+
+    <button pButton label="Done" (click)="closeDialog()" 
+            class="p-button-outlined p-button-secondary mt-4"></button>
+  </div>
+
+  <div class="dialog-content-wrapper" [class.fade-out]="showSuccess">
+    <!-- Live Preview -->
+    <div class="link-preview-section">
+      <label class="section-label">Live Preview</label>
+      <div class="preview-card" [class.security-theme]="newLinkOneTime">
+        <div class="preview-header">
+          <div class="label-with-pop">
+            <span class="preview-label">{{ newLinkLabel || 'Untitled Link' }}</span>
+          </div>
+          <p-tag [value]="newLinkOneTime ? 'Secure' : 'Preview'" 
+                 [severity]="newLinkOneTime ? 'warning' : 'info'"></p-tag>
+        </div>
+        <div class="preview-meta">
+          <div class="meta-item"><i class="pi pi-clock"></i> <span>Expires in {{ newLinkExpiry.label }}</span></div>
+          <div class="meta-item"><i class="pi pi-users"></i> <span>Max recipients: {{ newLinkMaxUses || 'Unlimited' }}</span></div>
+        </div>
+        <div class="preview-token">
+          <i class="pi pi-shield security-shield" *ngIf="newLinkOneTime"></i>
+          <span>{{ windowOrigin }}/track/••••••••</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Form -->
+    <div class="dialog-form-enhanced">
+      <div class="form-row">
+        <div class="field flex-grow-1">
+          <label>Friendly Name</label>
+          <div class="p-input-icon-left w-full">
+            <i class="pi pi-tag"></i>
+            <input type="text" pInputText [(ngModel)]="newLinkLabel" 
+                   placeholder="e.g. Weekend Trip" class="w-full" />
+          </div>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label>Availability</label>
+          <p-dropdown [options]="expiryOptions" [(ngModel)]="newLinkExpiry" 
+                      optionLabel="label" styleClass="w-full premium-dropdown"></p-dropdown>
+        </div>
+        <div class="field">
+          <label>Recipient Limit</label>
+          <p-inputNumber [(ngModel)]="newLinkMaxUses" [min]="1" [max]="100" 
+                        placeholder="Unlimited" styleClass="w-full"></p-inputNumber>
+        </div>
+      </div>
+
+      <div class="field-switch-box">
+        <div class="switch-info">
+          <label>One-Time Access</label>
+          <span>Link expires immediately after use</span>
+        </div>
+        <p-inputSwitch [(ngModel)]="newLinkOneTime"></p-inputSwitch>
+      </div>
+    </div>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <div class="dialog-footer-enhanced" [class.fade-out]="showSuccess">
+      <button pButton pRipple label="Cancel" class="p-button-text p-button-secondary"
+              (click)="showNewLinkDialog = false" [disabled]="isGenerating"></button>
+      <button pButton pRipple [label]="isGenerating ? 'Generating...' : 'Create Link'" 
+              [icon]="isGenerating ? 'pi pi-spin pi-spinner' : 'pi pi-check'" 
+              class="cta-primary premium-confirm" (click)="generateLink()"
+              [loading]="isGenerating"></button>
+    </div>
+  </ng-template>
+</p-dialog>

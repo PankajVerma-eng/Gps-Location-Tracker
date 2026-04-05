@@ -1,0 +1,119 @@
+<div class="tracker-page">
+  <div class="tracker-container">
+
+    <!-- Loading State -->
+    <div *ngIf="state === 'loading'" class="tracker-card animate-fade-in">
+      <div class="loading-spinner">
+        <div class="spinner"></div>
+      </div>
+      <p class="loading-text">Validating link...</p>
+    </div>
+
+    <!-- Permission Request State -->
+    <div *ngIf="state === 'permission'" class="tracker-card animate-fade-in-up">
+      <div class="tracker-logo">
+        <i class="pi pi-map-marker"></i>
+      </div>
+      <h1 class="tracker-title">Someone wants to see your location</h1>
+      <div class="tracker-info">
+        <div class="info-item" *ngIf="linkLabel">
+          <i class="pi pi-tag"></i>
+          <span>Purpose: <strong>{{ linkLabel }}</strong></span>
+        </div>
+        <div class="info-item">
+          <i class="pi pi-eye"></i>
+          <span>Your GPS coordinates will be shared in real-time</span>
+        </div>
+        <div class="info-item">
+          <i class="pi pi-shield"></i>
+          <span>You can stop sharing at any time</span>
+        </div>
+        <div class="info-item">
+          <i class="pi pi-lock"></i>
+          <span>No personal data is collected</span>
+        </div>
+      </div>
+
+      <button pButton pRipple label="Share My Location" icon="pi pi-map-marker"
+              class="p-button-lg cta-share" (click)="shareLocation()">
+      </button>
+      <a class="decline-link" (click)="denyLocation()">Decline — I don't want to share</a>
+    </div>
+
+    <!-- Sharing Active State -->
+    <div *ngIf="state === 'sharing'" class="tracker-card animate-fade-in-up">
+      <div class="sharing-indicator">
+        <div class="pulse-ring ring-1"></div>
+        <div class="pulse-ring ring-2"></div>
+        <div class="pulse-ring ring-3"></div>
+        <div class="pulse-center">
+          <i class="pi pi-map-marker"></i>
+        </div>
+      </div>
+
+      <h2 class="sharing-title">Sharing your location</h2>
+      <p class="sharing-subtitle">Your GPS coordinates are being sent securely</p>
+
+      <div class="sharing-timer font-mono">
+        {{ formatDuration(sharingDuration) }}
+      </div>
+
+      <div class="coordinates-display" *ngIf="currentLocation">
+        <div class="coord-item">
+          <span class="label">LAT</span>
+          <span class="value font-mono">{{ currentLocation.lat.toFixed(6) }}</span>
+        </div>
+        <div class="coord-item">
+          <span class="label">LNG</span>
+          <span class="value font-mono">{{ currentLocation.lng.toFixed(6) }}</span>
+        </div>
+        <div class="coord-item">
+          <span class="label">ACC</span>
+          <span class="value font-mono">{{ currentLocation.accuracy.toFixed(1) }}m</span>
+        </div>
+      </div>
+
+      <div class="sharing-status">
+        <div class="status-dot"></div>
+        <span>Live — Streaming every 5 seconds</span>
+      </div>
+
+      <button pButton pRipple label="Stop Sharing" icon="pi pi-power-off"
+              class="p-button-lg p-button-outlined stop-button" (click)="stopSharing()">
+      </button>
+    </div>
+
+    <!-- Permission Denied State -->
+    <div *ngIf="state === 'denied'" class="tracker-card animate-fade-in-up">
+      <div class="denied-icon">
+        <i class="pi pi-lock"></i>
+      </div>
+      <h2 class="denied-title">Location access was denied</h2>
+      <p class="denied-text">
+        The person who sent you this link will not be able to see your location.
+        No data has been collected.
+      </p>
+      <button pButton pRipple label="Try Again" icon="pi pi-refresh"
+              class="p-button-outlined" (click)="state = 'permission'">
+      </button>
+    </div>
+
+    <!-- Expired / Invalid Token State -->
+    <div *ngIf="state === 'expired'" class="tracker-card animate-fade-in-up">
+      <div class="expired-icon">
+        <i class="pi pi-clock"></i>
+      </div>
+      <h2 class="expired-title">This link has expired</h2>
+      <p class="expired-text">
+        This tracking link is no longer active. It may have expired or been revoked by the owner.
+      </p>
+    </div>
+
+  </div>
+
+  <!-- Background decoration -->
+  <div class="tracker-bg">
+    <div class="bg-circle bg-1"></div>
+    <div class="bg-circle bg-2"></div>
+  </div>
+</div>

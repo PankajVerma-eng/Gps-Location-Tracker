@@ -1,0 +1,50 @@
+<!-- Navigation -->
+<nav class="dashboard-nav">
+  <div class="nav-left">
+    <div class="nav-brand" routerLink="/">
+      <i class="pi pi-map-marker"></i>
+      <span>LocateMe</span>
+    </div>
+  </div>
+  <div class="nav-center">
+    <a routerLink="/dashboard" class="nav-link">
+      <i class="pi pi-th-large"></i> Dashboard
+    </a>
+    <a routerLink="/links" class="nav-link">
+      <i class="pi pi-link"></i> Links
+    </a>
+    <a routerLink="/history" class="nav-link active">
+      <i class="pi pi-clock"></i> History
+    </a>
+  </div>
+  <div class="nav-right">
+    <div class="nav-user">
+      <p-avatar icon="pi pi-user" shape="circle" styleClass="nav-avatar"></p-avatar>
+      <div class="user-info-box">
+        <span class="nav-username">{{ authService.currentUser?.username || 'User' }}</span>
+        <button pButton pRipple icon="pi pi-power-off" 
+                class="p-button-rounded p-button-text p-button-danger logout-btn-inline"
+                (click)="logout()" pTooltip="Logout"></button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<div class="page-content">
+  <div class="page-header">
+    <div>
+      <h1>Location History</h1>
+      <p>Your past tracking sessions will appear here once completed.</p>
+    </div>
+  </div>
+
+  <div class="empty-state-central">
+    <div class="empty-icon-ring">
+      <i class="pi pi-clock"></i>
+    </div>
+    <h3>No history available</h3>
+    <p>Completed tracking sessions are automatically archived here.</p>
+    <button pButton pRipple label="Back to Dashboard" icon="pi pi-arrow-left" 
+            class="p-button-text p-button-secondary" routerLink="/dashboard"></button>
+  </div>
+</div>
